@@ -20,23 +20,25 @@
 <script src="https://cdn.jsdelivr.net/npm/jscanify@1.4.3/src/jscanify.min.js"></script>
 <style>
   :root{
-    --azul:#1d4ed8;
-    --azul-osc:#1e3a8a;
+    --negro:#17181c;
+    --negro-suave:#2a2c33;
+    --amarillo:#f7c600;
+    --amarillo-osc:#dba900;
     --verde:#16a34a;
     --rojo:#dc2626;
-    --gris-100:#f4f6fb;
-    --gris-200:#e6e9f0;
-    --gris-400:#9aa3b2;
-    --gris-700:#3c4356;
-    --texto:#1b2030;
+    --gris-100:#f5f5f6;
+    --gris-200:#e4e4e7;
+    --gris-400:#9a9aa3;
+    --gris-700:#45454d;
+    --texto:#1b1b1f;
     --radio:14px;
-    --sombra:0 8px 24px rgba(23,31,58,.08);
+    --sombra:0 8px 24px rgba(0,0,0,.08);
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
   body{
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    background:linear-gradient(180deg,var(--gris-100) 0%,#eef1f8 100%);
+    background:linear-gradient(180deg,#ffffff 0%,#f6f6f7 100%);
     color:var(--texto);
     min-height:100vh;
     padding:20px 14px 60px;
@@ -47,9 +49,14 @@
     margin-bottom:18px;
   }
   header.app h1{
-    font-size:1.3rem;
+    font-size:1.35rem;
     margin:10px 0 2px;
-    color:var(--azul-osc);
+    color:var(--negro);
+    letter-spacing:-.2px;
+  }
+  header.app h1 .acento{
+    display:inline-block;background:var(--amarillo);color:var(--negro);
+    padding:1px 6px;border-radius:6px;
   }
   header.app p{
     margin:0;
@@ -60,16 +67,16 @@
     display:inline-flex;
     gap:8px;
     align-items:center;
-    background:#fff;
-    border:1px solid var(--gris-200);
+    background:var(--negro);
+    border:none;
     border-radius:999px;
-    padding:6px 14px;
+    padding:7px 16px;
     font-size:.82rem;
-    color:var(--gris-700);
-    margin-top:10px;
+    color:#fff;
+    margin-top:12px;
     box-shadow:var(--sombra);
   }
-  .reloj b{color:var(--azul-osc);text-transform:capitalize;}
+  .reloj b{color:var(--amarillo);text-transform:capitalize;}
 
   .pasos{
     display:flex;
@@ -90,9 +97,9 @@
     transition:.25s;
   }
   .paso-dot span{font-size:.68rem;color:var(--gris-400);}
-  .paso-dot.activo .circ{border-color:var(--azul);background:var(--azul);color:#fff;}
-  .paso-dot.activo span{color:var(--azul-osc);font-weight:600;}
-  .paso-dot.hecho .circ{border-color:var(--verde);background:var(--verde);color:#fff;}
+  .paso-dot.activo .circ{border-color:var(--negro);background:var(--negro);color:var(--amarillo);}
+  .paso-dot.activo span{color:var(--negro);font-weight:700;}
+  .paso-dot.hecho .circ{border-color:var(--amarillo);background:var(--amarillo);color:var(--negro);}
 
   .card{
     background:#fff;
@@ -101,11 +108,15 @@
     padding:20px;
     margin-bottom:16px;
     border:1px solid var(--gris-200);
+    border-top:4px solid var(--negro);
   }
   .card h2{
     font-size:1.02rem;
-    margin:0 0 4px;
-    color:var(--azul-osc);
+    margin:0 0 10px;
+    color:var(--negro);
+    display:inline-block;
+    padding-bottom:5px;
+    border-bottom:3px solid var(--amarillo);
   }
   .card .sub{
     font-size:.82rem;
@@ -125,19 +136,19 @@
     background:#fbfcfe;
     color:var(--texto);
   }
-  select:focus, textarea:focus, input:focus{outline:none;border-color:var(--azul);}
+  select:focus, textarea:focus, input:focus{outline:none;border-color:var(--negro);}
   textarea{resize:vertical;min-height:70px;font-family:inherit;}
 
   .fecha-box{
     display:flex;align-items:center;gap:12px;
-    background:var(--gris-100);
-    border:1.5px dashed var(--gris-200);
+    background:var(--negro);
+    border:none;
     border-radius:10px;
     padding:12px 14px;
   }
   .fecha-box .ico{font-size:1.4rem;}
-  .fecha-box .txt b{display:block;font-size:.95rem;}
-  .fecha-box .txt small{color:var(--gris-700);}
+  .fecha-box .txt b{display:block;font-size:.95rem;color:#fff;}
+  .fecha-box .txt small{color:var(--amarillo);}
 
   .btn{
     display:inline-flex;align-items:center;justify-content:center;gap:8px;
@@ -150,14 +161,14 @@
     cursor:pointer;
     transition:.15s;
   }
-  .btn-primario{background:var(--azul);color:#fff;}
-  .btn-primario:hover{background:var(--azul-osc);}
-  .btn-primario:disabled{background:#b9c3d8;cursor:not-allowed;}
-  .btn-secundario{background:#fff;color:var(--azul);border:1.5px solid var(--azul);}
-  .btn-secundario:hover{background:#eef3ff;}
+  .btn-primario{background:var(--amarillo);color:var(--negro);}
+  .btn-primario:hover{background:var(--amarillo-osc);}
+  .btn-primario:disabled{background:#e9e9ea;color:var(--gris-400);cursor:not-allowed;}
+  .btn-secundario{background:#fff;color:var(--negro);border:1.5px solid var(--negro);}
+  .btn-secundario:hover{background:var(--gris-100);}
   .btn-fantasma{background:transparent;color:var(--gris-700);font-weight:600;}
-  .btn-exito{background:var(--verde);color:#fff;}
-  .btn-exito:hover{background:#128a3e;}
+  .btn-exito{background:var(--negro);color:var(--amarillo);}
+  .btn-exito:hover{background:var(--negro-suave);}
   .fila-btns{display:flex;gap:10px;}
   .fila-btns .btn{flex:1;}
 
@@ -215,12 +226,12 @@
 
   .exito-wrap{text-align:center;padding:30px 10px;}
   .exito-wrap .check{
-    width:70px;height:70px;border-radius:50%;background:#e8fbee;color:var(--verde);
+    width:70px;height:70px;border-radius:50%;background:var(--negro);color:var(--amarillo);
     display:flex;align-items:center;justify-content:center;font-size:2.2rem;margin:0 auto 14px;
   }
   .folio-box{
-    display:inline-block;margin-top:10px;background:var(--gris-100);
-    border-radius:10px;padding:8px 18px;font-weight:700;color:var(--azul-osc);
+    display:inline-block;margin-top:10px;background:var(--negro);
+    border-radius:10px;padding:8px 18px;font-weight:700;color:var(--amarillo);
     letter-spacing:.5px;
   }
 
@@ -234,7 +245,7 @@
   }
   .spinner{
     width:34px;height:34px;border-radius:50%;border:3.5px solid var(--gris-200);
-    border-top-color:var(--azul);animation:girar 0.8s linear infinite;margin:0 auto 12px;
+    border-top-color:var(--amarillo-osc);animation:girar 0.8s linear infinite;margin:0 auto 12px;
   }
   @keyframes girar{to{transform:rotate(360deg);}}
 
@@ -265,7 +276,7 @@
     width:34px;height:34px;border-radius:50%;font-size:1.1rem;cursor:pointer;
   }
   .scan-modal-top .titulo{font-weight:700;font-size:.95rem;}
-  .scan-modal-top .contador{font-size:.78rem;color:#9ad8ff;}
+  .scan-modal-top .contador{font-size:.78rem;color:var(--amarillo);}
 
   .scan-video-wrap{
     position:relative;flex:1;display:flex;align-items:center;justify-content:center;
@@ -287,11 +298,11 @@
     padding:18px 16px 28px;
   }
   .scan-modal-controles .lateral{
-    background:rgba(255,255,255,.12);color:#fff;border:none;
-    padding:9px 14px;border-radius:999px;font-size:.78rem;font-weight:600;cursor:pointer;
+    background:rgba(247,198,0,.16);color:var(--amarillo);border:1px solid rgba(247,198,0,.4);
+    padding:9px 14px;border-radius:999px;font-size:.78rem;font-weight:700;cursor:pointer;
   }
   .scan-shutter{
-    width:68px;height:68px;border-radius:50%;background:#fff;border:4px solid rgba(255,255,255,.4);
+    width:68px;height:68px;border-radius:50%;background:var(--amarillo);border:4px solid rgba(247,198,0,.35);
     cursor:pointer;
   }
   .scan-shutter:active{transform:scale(.93);}
@@ -312,8 +323,8 @@
 
 <div class="wrap">
   <header class="app">
-    <h1>📋 Formulario de Legalización</h1>
-    <p>Registro de estampas y novedades por proyecto</p>
+    <h1>📋 Formulario de <span class="acento">Legalización</span></h1>
+    <p>Registro de estampa y novedades por proyecto</p>
     <div class="reloj"><span>🕐</span><b id="relojTexto">—</b></div>
     <div class="motor-estado" id="motorEstado"><span class="punto"></span> Preparando el escáner…</div>
   </header>
@@ -354,17 +365,12 @@
 
   <!-- PASO 2 -->
   <section class="card paso" data-paso="2" style="display:none;">
-    <h2>2. Estampas</h2>
-    <p class="sub">Escanea (foto) o adjunta el PDF de las dos estampas efectivas.</p>
+    <h2>2. Estampa</h2>
+    <p class="sub">Escanea o adjunta el PDF de la estampa. Puedes agregar varias páginas si hace falta.</p>
 
     <label class="campo">
-      <span class="lbl">Estampa 1 *</span>
-      <div id="scanEstampa1"></div>
-    </label>
-
-    <label class="campo">
-      <span class="lbl">Estampa 2 *</span>
-      <div id="scanEstampa2"></div>
+      <span class="lbl">Estampa *</span>
+      <div id="scanEstampa"></div>
     </label>
 
     <div class="fila-btns">
@@ -477,11 +483,11 @@ const CONFIG = {
 /* ---------- Estado general ---------- */
 let pasoActual = 1;
 let novedadHay = false;
-const scans = { estampa1: null, estampa2: null, memo: null };
+const scans = { estampa: null, memo: null };
 
 const PASOS_INFO = [
   { n: 1, t: 'Datos' },
-  { n: 2, t: 'Estampas' },
+  { n: 2, t: 'Estampa' },
   { n: 3, t: 'Novedades' },
   { n: 4, t: 'Confirmar' }
 ];
@@ -568,7 +574,7 @@ function escaparHtml(s) {
 }
 
 /* ---------- Componente de escaneo (cámara en vivo -> PDF o PDF directo) ---------- */
-const TITULOS_SCAN = { estampa1: 'Estampa 1', estampa2: 'Estampa 2', memo: 'Memo de novedad' };
+const TITULOS_SCAN = { estampa: 'Estampa', memo: 'Memo de novedad' };
 
 function crearScanBox(contenedorId, key) {
   const cont = document.getElementById(contenedorId);
@@ -585,7 +591,7 @@ function crearScanBox(contenedorId, key) {
   `;
 }
 
-const fotosTemp = { estampa1: [], estampa2: [], memo: [] };
+const fotosTemp = { estampa: [], memo: [] };
 
 function adjuntarPdf(key, input) {
   const file = input.files[0];
@@ -750,7 +756,7 @@ function cicloDeteccion() {
     if (ultimosCorners) {
       const sx = overlay.width / procW, sy = overlay.height / procH;
       const p = ultimosCorners;
-      octx.strokeStyle = '#22c55e';
+      octx.strokeStyle = '#f7c600';
       octx.lineWidth = Math.max(4, overlay.width * 0.006);
       octx.beginPath();
       octx.moveTo(p.topLeftCorner.x * sx, p.topLeftCorner.y * sy);
@@ -898,11 +904,8 @@ function dimensionesImagen(src) {
 
 /* ---------- Validaciones por paso ---------- */
 function validarPaso2() {
-  if ((!fotosTemp.estampa1.length) && !(scans.estampa1 && scans.estampa1.base64)) {
-    return mostrarError('Falta adjuntar la Estampa 1.');
-  }
-  if ((!fotosTemp.estampa2.length) && !(scans.estampa2 && scans.estampa2.base64)) {
-    return mostrarError('Falta adjuntar la Estampa 2.');
+  if ((!fotosTemp.estampa.length) && !(scans.estampa && scans.estampa.base64)) {
+    return mostrarError('Falta adjuntar la estampa.');
   }
   ocultarError();
   irPaso(3);
@@ -954,8 +957,7 @@ async function enviarFormulario() {
 
   mostrarCarga('Generando PDF y enviando…');
   try {
-    const estampa1 = await construirPdfDesdeFotos('estampa1');
-    const estampa2 = await construirPdfDesdeFotos('estampa2');
+    const estampa = await construirPdfDesdeFotos('estampa');
     const memo = novedadHay ? await construirPdfDesdeFotos('memo') : null;
     const { fecha, hora } = fechaHoraActual();
 
@@ -963,7 +965,7 @@ async function enviarFormulario() {
       legalizador, proyecto, fecha, hora,
       novedades: novedadHay ? 'si' : 'no',
       observaciones: document.getElementById('txtObservaciones').value,
-      estampa1, estampa2,
+      estampa,
       memoNovedades: memo
     };
 
@@ -999,14 +1001,13 @@ function mostrarExito(folio) {
 }
 
 function reiniciarFormulario() {
-  fotosTemp.estampa1 = []; fotosTemp.estampa2 = []; fotosTemp.memo = [];
-  scans.estampa1 = null; scans.estampa2 = null; scans.memo = null;
+  fotosTemp.estampa = []; fotosTemp.memo = [];
+  scans.estampa = null; scans.memo = null;
   document.getElementById('selLegalizador').value = '';
   document.getElementById('selProyecto').value = '';
   document.getElementById('txtObservaciones').value = '';
   setNovedad(false);
-  crearScanBox('scanEstampa1', 'estampa1');
-  crearScanBox('scanEstampa2', 'estampa2');
+  crearScanBox('scanEstampa', 'estampa');
   crearScanBox('scanMemo', 'memo');
   document.getElementById('pantallaExito').style.display = 'none';
   document.getElementById('pasos').style.display = 'flex';
@@ -1015,8 +1016,7 @@ function reiniciarFormulario() {
 
 /* ---------- Inicio ---------- */
 pintarPasos();
-crearScanBox('scanEstampa1', 'estampa1');
-crearScanBox('scanEstampa2', 'estampa2');
+crearScanBox('scanEstampa', 'estampa');
 crearScanBox('scanMemo', 'memo');
 cargarListas();
 </script>

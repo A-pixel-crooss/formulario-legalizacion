@@ -21,16 +21,13 @@ var CARPETA_RAIZ = 'Legalizaciones - Adjuntos';
 
 var ENCABEZADOS = [
   'Folio',
-  'Fecha',
-  'Hora',
+  'Fecha y hora',
   'Legalizador',
   'Proyecto',
   'Novedades',
   'Observaciones novedades',
-  'Enlace estampa 1',
-  'Enlace estampa 2',
-  'Enlace memo de novedades',
-  'Registrado el (timestamp)'
+  'Enlace estampa',
+  'Enlace memo de novedades'
 ];
 
 function doGet(e) {
@@ -59,28 +56,25 @@ function doPost(e) {
 
     var carpeta = obtenerCarpetaDestino(datos.proyecto, datos.fecha);
 
-    var urlEstampa1 = guardarArchivo(carpeta, datos.estampa1, 'Estampa1');
-    var urlEstampa2 = guardarArchivo(carpeta, datos.estampa2, 'Estampa2');
-    var urlMemo = '';
+    var urlEstampa = guardarArchivo(carpeta, datos.estampa, 'Estampa');
+    var urlMemo = 'Sin novedad';
     if (datos.novedades === 'si') {
       urlMemo = guardarArchivo(carpeta, datos.memoNovedades, 'MemoNovedades');
     }
 
     var folio = siguienteFolio();
     var hoja = obtenerOCrearHoja(SHEET_REGISTROS, ENCABEZADOS);
+    var fechaHora = construirFechaHora(datos.fecha, datos.hora);
 
     hoja.appendRow([
       folio,
-      datos.fecha,
-      datos.hora,
+      fechaHora,
       datos.legalizador,
       datos.proyecto,
       datos.novedades === 'si' ? 'Sí' : 'No',
       datos.observaciones || '',
-      urlEstampa1,
-      urlEstampa2,
-      urlMemo,
-      new Date()
+      urlEstampa,
+      urlMemo
     ]);
 
     return salidaJSON({ ok: true, folio: folio });
@@ -95,11 +89,20 @@ function validarDatos(datos) {
   if (!datos.legalizador) throw new Error('Falta el legalizador.');
   if (!datos.proyecto) throw new Error('Falta el proyecto.');
   if (!datos.fecha || !datos.hora) throw new Error('Falta fecha u hora.');
-  if (!datos.estampa1 || !datos.estampa1.base64) throw new Error('Falta la estampa 1.');
-  if (!datos.estampa2 || !datos.estampa2.base64) throw new Error('Falta la estampa 2.');
+  if (!datos.estampa || !datos.estampa.base64) throw new Error('Falta la estampa.');
   if (datos.novedades === 'si' && (!datos.memoNovedades || !datos.memoNovedades.base64)) {
     throw new Error('Marcaste novedades pero falta el memo escaneado.');
   }
+}
+
+function construirFechaHora(fecha, hora) {
+  // fecha: 'YYYY-MM-DD', hora: 'HH:MM:SS'
+  var partes = fecha.split('-');
+  var horaPartes = hora.split(':');
+  return new Date(
+    Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]),
+    Number(horaPartes[0]), Number(horaPartes[1]), Number(horaPartes[2] || 0)
+  );
 }
 
 function guardarArchivo(carpeta, archivo, etiqueta) {
@@ -171,4 +174,19 @@ function inicializar() {
   obtenerOCrearHoja(SHEET_REGISTROS, ENCABEZADOS);
   leerLista(SHEET_LEGALIZADORES);
   leerLista(SHEET_PROYECTOS);
+}
+
+/**
+ * Ejecuta esto UNA vez si ya tenías la hoja "Registros" creada con el
+ * encabezado anterior (Fecha/Hora/Estampa 1/Estampa 2/Timestamp separados).
+ * Solo reemplaza la fila 1 (encabezados); no borra ni reordena filas de datos.
+ */
+function migrarEncabezados() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var hoja = ss.getSheetByName(SHEET_REGISTROS);
+  if (!hoja) {
+    inicializar();
+    return;
+  }
+  hoja.getRange(1, 1, 1, ENCABEZADOS.length).setValues([ENCABEZADOS]);
 }
