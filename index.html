@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Formulario de Legalización</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+  // El motor de escaneo (OpenCV.js) pesa varios MB y tarda en llegar en datos móviles;
+  // se carga en segundo plano y las cajas de escaneo quedan deshabilitadas hasta que avisa.
+  window.cvReady = false;
+  function onOpenCvReady() {
+    cv['onRuntimeInitialized'] = () => {
+      window.cvReady = true;
+      if (typeof onCvActuallyReady === 'function') onCvActuallyReady();
+    };
+  }
+</script>
+<script async src="https://docs.opencv.org/4.5.4/opencv.js" onload="onOpenCvReady();"></script>
+<script src="https://cdn.jsdelivr.net/npm/jscanify@1.4.3/src/jscanify.min.js"></script>
 <style>
   :root{
     --azul:#1d4ed8;
@@ -226,6 +239,73 @@
   @keyframes girar{to{transform:rotate(360deg);}}
 
   footer.app{text-align:center;font-size:.72rem;color:var(--gris-400);margin-top:10px;}
+
+  .motor-estado{
+    text-align:center;font-size:.76rem;color:var(--gris-700);
+    margin-top:8px;display:inline-flex;align-items:center;gap:6px;
+  }
+  .motor-estado .punto{
+    width:7px;height:7px;border-radius:50%;background:var(--gris-400);
+    animation:pulso 1s ease-in-out infinite;
+  }
+  @keyframes pulso{0%,100%{opacity:.3;}50%{opacity:1;}}
+
+  /* ---------- Modal de escaneo en vivo ---------- */
+  .scan-modal{
+    position:fixed;inset:0;background:#0b0f1a;z-index:70;
+    display:none;flex-direction:column;
+  }
+  .scan-modal.show{display:flex;}
+  .scan-modal-top{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 16px;color:#fff;
+  }
+  .scan-modal-top .cerrar{
+    background:rgba(255,255,255,.12);border:none;color:#fff;
+    width:34px;height:34px;border-radius:50%;font-size:1.1rem;cursor:pointer;
+  }
+  .scan-modal-top .titulo{font-weight:700;font-size:.95rem;}
+  .scan-modal-top .contador{font-size:.78rem;color:#9ad8ff;}
+
+  .scan-video-wrap{
+    position:relative;flex:1;display:flex;align-items:center;justify-content:center;
+    overflow:hidden;background:#000;
+  }
+  .scan-video-inner{position:relative;max-width:100%;max-height:100%;line-height:0;}
+  .scan-video-inner video{display:block;width:100%;height:auto;max-height:78vh;}
+  .scan-video-inner canvas.overlay{
+    position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  }
+  .scan-aviso{
+    position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
+    background:rgba(0,0,0,.6);color:#fff;font-size:.78rem;padding:7px 14px;
+    border-radius:999px;white-space:nowrap;
+  }
+
+  .scan-modal-controles{
+    display:flex;align-items:center;justify-content:center;gap:28px;
+    padding:18px 16px 28px;
+  }
+  .scan-modal-controles .lateral{
+    background:rgba(255,255,255,.12);color:#fff;border:none;
+    padding:9px 14px;border-radius:999px;font-size:.78rem;font-weight:600;cursor:pointer;
+  }
+  .scan-shutter{
+    width:68px;height:68px;border-radius:50%;background:#fff;border:4px solid rgba(255,255,255,.4);
+    cursor:pointer;
+  }
+  .scan-shutter:active{transform:scale(.93);}
+
+  .scan-modal-preview{
+    flex:1;display:flex;flex-direction:column;background:#111826;
+  }
+  .scan-modal-preview .img-wrap{
+    flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:10px;
+  }
+  .scan-modal-preview img{max-width:100%;max-height:70vh;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.4);}
+  .scan-modal-preview .fila-btns{padding:14px 16px 26px;}
+  .scan-modal-preview .fila-btns .btn{color:#fff;}
+  .scan-modal-preview .btn-fantasma{background:rgba(255,255,255,.1);}
 </style>
 </head>
 <body>
@@ -235,6 +315,7 @@
     <h1>📋 Formulario de Legalización</h1>
     <p>Registro de estampas y novedades por proyecto</p>
     <div class="reloj"><span>🕐</span><b id="relojTexto">—</b></div>
+    <div class="motor-estado" id="motorEstado"><span class="punto"></span> Preparando el escáner…</div>
   </header>
 
   <div class="pasos" id="pasos"></div>
@@ -353,6 +434,37 @@
   </div>
 </div>
 
+<!-- Modal de escaneo en vivo (cámara + detección de bordes) -->
+<div class="scan-modal" id="scanModal">
+  <div class="scan-modal-top">
+    <button class="cerrar" onclick="cerrarScanModal()">✕</button>
+    <span class="titulo" id="scanModalTitulo">Escanear</span>
+    <span class="contador" id="scanContador"></span>
+  </div>
+
+  <div class="scan-video-wrap" id="scanVistaVideo">
+    <div class="scan-video-inner">
+      <video id="scanVideo" autoplay playsinline muted></video>
+      <canvas class="overlay" id="scanOverlay"></canvas>
+      <div class="scan-aviso">Alinea el documento dentro del recuadro</div>
+    </div>
+  </div>
+  <div class="scan-modal-controles" id="scanControlesVideo">
+    <button class="lateral" onclick="capturarSinRecorte()">Sin recorte</button>
+    <button class="scan-shutter" onclick="capturarDocumento()"></button>
+    <button class="lateral" id="btnTerminarSesion" onclick="terminarSesionEscaneo()" style="display:none;">Listo ✓</button>
+  </div>
+
+  <div class="scan-modal-preview" id="scanVistaPreview" style="display:none;">
+    <div class="img-wrap"><img id="scanPreviewImg"></div>
+    <div class="fila-btns">
+      <button class="btn btn-fantasma" onclick="repetirCaptura()">↺ Repetir</button>
+      <button class="btn btn-secundario" onclick="agregarOtraPagina()">+ Otra página</button>
+      <button class="btn btn-exito" onclick="aceptarPaginasEscaneadas()">Usar página ✓</button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* =======================================================
    CONFIGURACIÓN: pega aquí la URL de tu Apps Script Web App
@@ -455,16 +567,17 @@ function escaparHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
 
-/* ---------- Componente de escaneo (foto -> PDF o PDF directo) ---------- */
+/* ---------- Componente de escaneo (cámara en vivo -> PDF o PDF directo) ---------- */
+const TITULOS_SCAN = { estampa1: 'Estampa 1', estampa2: 'Estampa 2', memo: 'Memo de novedad' };
+
 function crearScanBox(contenedorId, key) {
   const cont = document.getElementById(contenedorId);
   cont.innerHTML = `
     <div class="scan-box" id="caja_${key}">
       <div class="acciones">
-        <button type="button" class="btn btn-secundario" onclick="document.getElementById('foto_${key}').click()">📷 Tomar foto</button>
+        <button type="button" class="btn btn-secundario" onclick="abrirScanModal('${key}')">📷 Escanear documento</button>
         <button type="button" class="btn btn-secundario" onclick="document.getElementById('pdf_${key}').click()">📄 Adjuntar PDF</button>
       </div>
-      <input type="file" id="foto_${key}" accept="image/*" capture="environment" onchange="agregarFoto('${key}', this)">
       <input type="file" id="pdf_${key}" accept="application/pdf" onchange="adjuntarPdf('${key}', this)">
       <div class="paginas" id="paginas_${key}"></div>
       <div class="estado-scan" id="estado_${key}">Sin documento adjunto</div>
@@ -473,17 +586,6 @@ function crearScanBox(contenedorId, key) {
 }
 
 const fotosTemp = { estampa1: [], estampa2: [], memo: [] };
-
-function agregarFoto(key, input) {
-  const file = input.files[0];
-  if (!file) return;
-  redimensionarImagen(file, 1500, 0.72).then(dataUrl => {
-    fotosTemp[key].push(dataUrl);
-    scans[key] = null; // invalida un PDF directo previo
-    renderPaginas(key);
-  });
-  input.value = '';
-}
 
 function adjuntarPdf(key, input) {
   const file = input.files[0];
@@ -541,24 +643,228 @@ function renderPaginas(key, esPdfDirecto) {
   caja.classList.add('listo');
 }
 
-function redimensionarImagen(file, maxDim, calidad) {
-  return new Promise(resolve => {
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > height && width > maxDim) { height *= maxDim / width; width = maxDim; }
-        else if (height > maxDim) { width *= maxDim / height; height = maxDim; }
-        const canvas = document.createElement('canvas');
-        canvas.width = width; canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', calidad));
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
+/* ---------- Motor de escaneo: cámara en vivo + detección de bordes (OpenCV.js / jscanify) ---------- */
+let scanner = null;
+let mediaStream = null;
+let currentScanKey = null;
+let paginasSesion = [];
+let detenerLoopDeteccion = true;
+let ultimosCorners = null;
+
+function onCvActuallyReady() {
+  const banner = document.getElementById('motorEstado');
+  if (banner) banner.style.display = 'none';
+}
+
+function actualizarContadorModal() {
+  const c = document.getElementById('scanContador');
+  c.textContent = paginasSesion.length > 0 ? `${paginasSesion.length} página(s)` : '';
+  document.getElementById('btnTerminarSesion').style.display = paginasSesion.length > 0 ? 'inline-flex' : 'none';
+}
+
+async function abrirScanModal(key) {
+  if (!window.cvReady) {
+    return mostrarError('El motor de escaneo todavía está cargando, espera unos segundos e intenta de nuevo.');
+  }
+  if (!scanner) scanner = new jscanify();
+
+  currentScanKey = key;
+  paginasSesion = [];
+  document.getElementById('scanModalTitulo').textContent = TITULOS_SCAN[key] || 'Escanear';
+  actualizarContadorModal();
+  mostrarVistaVideo();
+  document.getElementById('scanModal').classList.add('show');
+
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+    const video = document.getElementById('scanVideo');
+    video.srcObject = mediaStream;
+    await video.play();
+    detenerLoopDeteccion = false;
+    requestAnimationFrame(cicloDeteccion);
+  } catch (err) {
+    cerrarScanModal();
+    mostrarError('No se pudo acceder a la cámara: ' + err.message);
+  }
+}
+
+function cerrarScanModal() {
+  detenerLoopDeteccion = true;
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  document.getElementById('scanModal').classList.remove('show');
+}
+
+function mostrarVistaVideo() {
+  document.getElementById('scanVistaVideo').style.display = 'flex';
+  document.getElementById('scanControlesVideo').style.display = 'flex';
+  document.getElementById('scanVistaPreview').style.display = 'none';
+  detenerLoopDeteccion = false;
+  if (mediaStream) requestAnimationFrame(cicloDeteccion);
+}
+
+function mostrarVistaPreview(dataUrl) {
+  detenerLoopDeteccion = true;
+  document.getElementById('scanPreviewImg').src = dataUrl;
+  document.getElementById('scanVistaVideo').style.display = 'none';
+  document.getElementById('scanControlesVideo').style.display = 'none';
+  document.getElementById('scanVistaPreview').style.display = 'flex';
+}
+
+const procCanvas = document.createElement('canvas');
+const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+
+function cicloDeteccion() {
+  if (detenerLoopDeteccion) return;
+  const video = document.getElementById('scanVideo');
+  const overlay = document.getElementById('scanOverlay');
+
+  if (video.videoWidth) {
+    if (overlay.width !== video.videoWidth) {
+      overlay.width = video.videoWidth;
+      overlay.height = video.videoHeight;
+    }
+    const procW = 400;
+    const procH = Math.round(procW * video.videoHeight / video.videoWidth);
+    procCanvas.width = procW; procCanvas.height = procH;
+    procCtx.drawImage(video, 0, 0, procW, procH);
+
+    try {
+      const img = cv.imread(procCanvas);
+      const contour = scanner.findPaperContour(img);
+      let corners = null;
+      if (contour) {
+        corners = scanner.getCornerPoints(contour);
+        contour.delete();
+      }
+      img.delete();
+      ultimosCorners = cornersValidos(corners) ? corners : null;
+    } catch (e) {
+      ultimosCorners = null;
+    }
+
+    const octx = overlay.getContext('2d');
+    octx.clearRect(0, 0, overlay.width, overlay.height);
+    if (ultimosCorners) {
+      const sx = overlay.width / procW, sy = overlay.height / procH;
+      const p = ultimosCorners;
+      octx.strokeStyle = '#22c55e';
+      octx.lineWidth = Math.max(4, overlay.width * 0.006);
+      octx.beginPath();
+      octx.moveTo(p.topLeftCorner.x * sx, p.topLeftCorner.y * sy);
+      octx.lineTo(p.topRightCorner.x * sx, p.topRightCorner.y * sy);
+      octx.lineTo(p.bottomRightCorner.x * sx, p.bottomRightCorner.y * sy);
+      octx.lineTo(p.bottomLeftCorner.x * sx, p.bottomLeftCorner.y * sy);
+      octx.closePath();
+      octx.stroke();
+    }
+  }
+  requestAnimationFrame(cicloDeteccion);
+}
+
+function cornersValidos(c) {
+  return !!(c && c.topLeftCorner && c.topRightCorner && c.bottomLeftCorner && c.bottomRightCorner);
+}
+
+function distanciaPts(p1, p2) {
+  return Math.hypot(p1.x - p2.x, p1.y - p2.y);
+}
+
+function tamanoDesdeEsquinas(c, maxLado) {
+  const anchoSup = distanciaPts(c.topLeftCorner, c.topRightCorner);
+  const anchoInf = distanciaPts(c.bottomLeftCorner, c.bottomRightCorner);
+  const altoIzq = distanciaPts(c.topLeftCorner, c.bottomLeftCorner);
+  const altoDer = distanciaPts(c.topRightCorner, c.bottomRightCorner);
+  const w = (anchoSup + anchoInf) / 2;
+  const h = (altoIzq + altoDer) / 2;
+  const factor = maxLado / Math.max(w, h);
+  return { w: Math.max(200, Math.round(w * factor)), h: Math.max(200, Math.round(h * factor)) };
+}
+
+function aplicarMejora(canvasOrigen) {
+  const out = document.createElement('canvas');
+  out.width = canvasOrigen.width;
+  out.height = canvasOrigen.height;
+  const ctx = out.getContext('2d');
+  ctx.filter = 'contrast(1.18) brightness(1.08) saturate(1.08)';
+  ctx.drawImage(canvasOrigen, 0, 0);
+  return out;
+}
+
+function capturarDocumento() {
+  const video = document.getElementById('scanVideo');
+  const captura = document.createElement('canvas');
+  captura.width = video.videoWidth;
+  captura.height = video.videoHeight;
+  captura.getContext('2d').drawImage(video, 0, 0, captura.width, captura.height);
+
+  let corners = null, contour = null;
+  try {
+    const img = cv.imread(captura);
+    contour = scanner.findPaperContour(img);
+    if (contour) corners = scanner.getCornerPoints(contour);
+    img.delete();
+  } catch (e) { corners = null; }
+  finally { if (contour) contour.delete(); }
+
+  if (!cornersValidos(corners)) {
+    mostrarError('No se detectó bien el documento. Alinéalo mejor o toca "Sin recorte".');
+    return;
+  }
+
+  let resultado = null;
+  try {
+    const { w, h } = tamanoDesdeEsquinas(corners, 1500);
+    resultado = scanner.extractPaper(captura, w, h, corners);
+  } catch (e) { resultado = null; }
+
+  if (!resultado) {
+    mostrarError('No se pudo recortar el documento. Toca "Sin recorte" para usar la foto completa.');
+    return;
+  }
+
+  const mejorado = aplicarMejora(resultado);
+  mostrarVistaPreview(mejorado.toDataURL('image/jpeg', 0.85));
+}
+
+function capturarSinRecorte() {
+  const video = document.getElementById('scanVideo');
+  const captura = document.createElement('canvas');
+  captura.width = video.videoWidth;
+  captura.height = video.videoHeight;
+  captura.getContext('2d').drawImage(video, 0, 0, captura.width, captura.height);
+  const mejorado = aplicarMejora(captura);
+  mostrarVistaPreview(mejorado.toDataURL('image/jpeg', 0.85));
+}
+
+function repetirCaptura() {
+  mostrarVistaVideo();
+}
+
+function agregarOtraPagina() {
+  paginasSesion.push(document.getElementById('scanPreviewImg').src);
+  actualizarContadorModal();
+  mostrarVistaVideo();
+}
+
+function aceptarPaginasEscaneadas() {
+  paginasSesion.push(document.getElementById('scanPreviewImg').src);
+  guardarPaginasEnFormulario();
+}
+
+function terminarSesionEscaneo() {
+  guardarPaginasEnFormulario();
+}
+
+function guardarPaginasEnFormulario() {
+  const key = currentScanKey;
+  fotosTemp[key].push(...paginasSesion);
+  scans[key] = null; // invalida un PDF directo previo
+  renderPaginas(key);
+  paginasSesion = [];
+  cerrarScanModal();
 }
 
 async function construirPdfDesdeFotos(key) {
